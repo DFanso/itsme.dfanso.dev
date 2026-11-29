@@ -4,7 +4,6 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { nitro } from 'nitro/vite'
-import Icons from 'unplugin-icons/vite'
 
 // Under Vitest, the tanstackStart/nitro plugins start a full Nitro dev
 // instance that never gets torn down within Vitest's close timeout
@@ -15,7 +14,6 @@ const isVitest = !!process.env.VITEST
 export default defineConfig({
   plugins: [
     tailwindcss(),
-    Icons({ compiler: 'jsx', jsx: 'react' }),
     !isVitest &&
       tanstackStart({
         prerender: {
@@ -23,11 +21,8 @@ export default defineConfig({
           crawlLinks: true,
           failOnError: true,
         },
-        // `/resume` isn't reachable via crawlLinks: the only in-app
-        // reference to a "resume" is the terminal's `resume` command, which
-        // opens the static `/resume.pdf` in `public/`, not this route (see
-        // src/lib/useTerminal.ts). List it explicitly so it still gets
-        // prerendered to `resume/index.html`.
+        // `/resume` is linked from the page footer, so crawlLinks finds it;
+        // it is also listed explicitly as a safety net.
         pages: [{ path: '/resume' }],
       }),
     viteReact(),

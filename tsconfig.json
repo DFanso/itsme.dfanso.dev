@@ -8,7 +8,7 @@
     "skipLibCheck": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
-    "types": ["vite/client", "unplugin-icons/types/react"]
+    "types": ["vite/client"]
   },
   "include": ["src", "scripts"],
   "exclude": ["src-astro", "dist", ".output", "node_modules"]

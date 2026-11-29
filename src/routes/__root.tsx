@@ -4,7 +4,6 @@ import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/react'
 import appCss from '../styles/app.css?url'
 import profileImage from '../assets/profile.webp'
-import { CrtOverlay } from '../components/effects/CrtOverlay'
 import { NotFound } from '../components/NotFound'
 
 // Ported from src-astro/layouts/Layout.astro:27-148. Layout.astro computed
@@ -173,13 +172,11 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
       <head>
         <HeadContent />
       </head>
-      <body className="bg-[var(--bg)] text-[var(--text)] h-screen overflow-hidden font-mono selection:bg-[var(--primary)] selection:text-[var(--bg)]">
+      <body className="min-h-screen">
         <div className="fixed inset-0 -z-10 bg-[var(--bg)]">
           <div className="absolute inset-0 bg-[var(--bg)]" />
         </div>
         <main className="relative h-full">{children}</main>
-
-        <CrtOverlay />
 
         <Analytics />
         <SpeedInsights />
