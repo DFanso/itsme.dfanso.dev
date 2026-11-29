@@ -98,12 +98,12 @@ export const Route = createRootRoute({
 
         { rel: 'canonical', href: canonicalUrl },
 
-        // Favicons
-        {
-          rel: 'icon',
-          type: 'image/svg+xml',
-          href: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90' font-family='Overpass' font-weight='900' text-anchor='middle' x='50' y='50' dominant-baseline='middle' fill='%23000000'>LF</text></svg>",
-        },
+        // Favicons: an interchange stop on a red line (the map's own symbol).
+        // SVG for modern browsers; PNG/ICO fallbacks and the touch icon for the rest.
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },
+        { rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16x16.png' },
+        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
 
         // Web App Manifest
         { rel: 'manifest', href: '/manifest.json' },

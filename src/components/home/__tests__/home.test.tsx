@@ -52,6 +52,18 @@ describe('home page', () => {
     expect(screen.getByRole('link', { name: 'Download résumé' }).getAttribute('href')).toBe('/resume.pdf')
   })
 
+  it('shows a photo in the hero', () => {
+    render(<HomePage />)
+    const img = screen.getByRole('img', { name: 'Leo Felcianas working at a laptop' }) as HTMLImageElement
+    expect(img.getAttribute('src')).toBeTruthy()
+  })
+
+  it('tells visitors where each project link goes', () => {
+    render(<HomePage />)
+    const kv = screen.getByRole('link', { name: /^kv/ })
+    expect(kv.textContent).toContain('github.com/DFanso/key-vault-for-llm')
+  })
+
   it('formats the company role lines and credentials', () => {
     const { container } = render(<HomePage />)
     const text = container.textContent ?? ''

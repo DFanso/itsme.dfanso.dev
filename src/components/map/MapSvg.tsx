@@ -1,5 +1,6 @@
 import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react'
 import { getStopDetails } from '../../lib/network-map/details'
+import { drawDelay, ringDelay } from '../../lib/network-map/motion'
 import type { MapLabel, MapLayout, MapStop } from '../../lib/network-map/types'
 
 interface Props {
@@ -30,7 +31,6 @@ function Label({ l, fill }: { l: MapLabel; fill: string }) {
 
 /** One orientation of the career map. Pure drawing; NetworkMap owns the state. */
 export function MapSvg({ layout, activeId, cardId, pulse, onStop, className }: Props) {
-  const stopCount = layout.stops.length
   return (
     <svg
       className={className}
@@ -55,10 +55,14 @@ export function MapSvg({ layout, activeId, cardId, pulse, onStop, className }: P
         {layout.segments.map((s, i) => (
           <path
             key={i}
+            className={s.dotted ? 'seg seg-dotted' : 'seg'}
             d={s.d}
             stroke={s.color}
             strokeWidth={s.dotted ? 6 : 8}
             strokeDasharray={s.dotted ? '1 14' : undefined}
+            // Solid runs draw in via stroke-dashoffset (app.css); pathLength=1 makes that length-independent.
+            pathLength={s.dotted ? undefined : 1}
+            style={{ '--dd': `${drawDelay(layout, s).toFixed(2)}s` } as CSSProperties}
           />
         ))}
       </g>
@@ -100,7 +104,7 @@ export function MapSvg({ layout, activeId, cardId, pulse, onStop, className }: P
                   cx={s.x}
                   cy={s.y}
                   r={s.r}
-                  style={{ '--d': `${(0.4 + (s.order / (stopCount - 1 || 1)) * 1.4).toFixed(2)}s` } as CSSProperties}
+                  style={{ '--d': `${ringDelay(layout, s).toFixed(2)}s` } as CSSProperties}
                 />
               )}
               <circle
