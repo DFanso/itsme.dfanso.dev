@@ -5,6 +5,8 @@ import type { MapLabel, MapLayout, MapStop } from '../../lib/network-map/types'
 interface Props {
   layout: MapLayout
   activeId: string | null
+  /** id of the stop card, referenced by the open stop's aria-controls */
+  cardId: string
   pulse: boolean
   onStop: (stop: MapStop, el: SVGGElement) => void
   className: string
@@ -27,7 +29,7 @@ function Label({ l, fill }: { l: MapLabel; fill: string }) {
 }
 
 /** One orientation of the career map. Pure drawing; NetworkMap owns the state. */
-export function MapSvg({ layout, activeId, pulse, onStop, className }: Props) {
+export function MapSvg({ layout, activeId, cardId, pulse, onStop, className }: Props) {
   const stopCount = layout.stops.length
   return (
     <svg
@@ -82,6 +84,7 @@ export function MapSvg({ layout, activeId, pulse, onStop, className }: Props) {
               data-stop={s.id}
               aria-label={d ? `${d.title}, ${d.where}` : s.id}
               aria-expanded={active}
+              aria-controls={active ? cardId : undefined}
               onClick={activate}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {

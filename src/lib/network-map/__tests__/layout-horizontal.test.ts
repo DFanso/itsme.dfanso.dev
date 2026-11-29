@@ -6,9 +6,27 @@ import type { MapLayout } from '../types'
 
 const lines = buildMapLines()
 
+/** Every month from the build this shipped in until well past any sane redeploy gap. */
+const months: string[] = []
+for (let y = 2026; y <= 2031; y++) for (let m = 1; m <= 12; m++) months.push(`${y}-${String(m).padStart(2, '0')}`)
+const future = months.filter((m) => m >= '2026-05')
+
 describe('layoutHorizontal', () => {
   it.each(['2026-11', '2027-12'])('has no overlapping labels with today = %s', (today) =>
     expect(findOverlaps(layoutHorizontal(lines, today))).toEqual([]))
+
+  it('stays clean every month until 2031 without a redeploy', () => {
+    const bad = future.filter((t) => findOverlaps(layoutHorizontal(lines, t)).length > 0)
+    expect(bad).toEqual([])
+  })
+
+  // The SVG scales to its container, so a wider drawing means smaller text.
+  // 1344 keeps 13px stop labels at >= 8.9px on the narrowest horizontal
+  // layout (a 1000px window: 920px of map).
+  it('never grows wider than 1344 units however long ago the last stop was', () => {
+    const widest = Math.max(...future.map((t) => layoutHorizontal(lines, t).width))
+    expect(widest).toBeLessThanOrEqual(1344)
+  })
 
   it('names current lines past Today and finished lines at their start', () => {
     const l = layoutHorizontal(lines, '2026-11')

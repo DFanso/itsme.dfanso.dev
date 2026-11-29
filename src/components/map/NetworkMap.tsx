@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent } from 'react'
 import { getStopDetails } from '../../lib/network-map/details'
 import { layoutHorizontal } from '../../lib/network-map/layout-horizontal'
 import { layoutVertical } from '../../lib/network-map/layout-vertical'
@@ -12,6 +12,7 @@ import { StopCard } from './StopCard'
 const HINT = 'Tap any stop to see what I did there'
 const HINT_DELAY_MS = 2100
 const HINT_GAP = 14
+const CARD_ID = 'stop-card'
 
 type HintState = 'waiting' | 'show' | 'done'
 
@@ -45,19 +46,25 @@ export function NetworkMap() {
     return () => window.clearTimeout(t)
   }, [])
 
-  const close = useCallback(() => {
+  /**
+   * `restoreFocus`: Esc, the close button and re-activating the stop hand focus
+   * back to the stop (without scrolling: on phones the card is a fixed sheet
+   * and the stop may be far up the page). Clicking or tabbing elsewhere leaves
+   * focus where the visitor put it.
+   */
+  const close = useCallback((restoreFocus: boolean) => {
     setActive(null)
     setCardPos(null)
     const el = anchorRef.current
     anchorRef.current = null
-    el?.focus()
+    if (restoreFocus) el?.focus({ preventScroll: true })
   }, [])
 
   const onStop = useCallback(
     (stop: MapStop, el: SVGGElement) => {
       setHint('done')
       if (active?.id === stop.id) {
-        close()
+        close(true)
         return
       }
       anchorRef.current = el
@@ -71,12 +78,12 @@ export function NetworkMap() {
   useEffect(() => {
     if (!active) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close()
+      if (e.key === 'Escape') close(true)
     }
     const onClick = (e: MouseEvent) => {
       const t = e.target as Element | null
       if (cardRef.current?.contains(t) || t?.closest?.('[data-stop]')) return
-      close()
+      close(false)
     }
     document.addEventListener('keydown', onKey)
     document.addEventListener('click', onClick)
@@ -119,6 +126,32 @@ export function NetworkMap() {
     if (active) placeOpenCard()
   }, [active, today, placeOpenCard])
 
+  // Opening moves focus into the card so keyboard and screen-reader users land
+  // on its content. Wait until it is positioned: until then it is
+  // visibility:hidden, and browsers silently refuse to focus hidden elements.
+  const focusedFor = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!active) {
+      focusedFor.current = null
+      return
+    }
+    if (cardPos && focusedFor.current !== active.id) {
+      focusedFor.current = active.id
+      cardRef.current?.focus({ preventScroll: true })
+    }
+  }, [active, cardPos])
+
+  // Tabbing past the card closes it. A null relatedTarget (window blur, a click
+  // on nothing focusable) is left to the outside-click handler.
+  const onCardBlur = useCallback(
+    (e: FocusEvent<HTMLDivElement>) => {
+      const to = e.relatedTarget as Element | null
+      if (!to || e.currentTarget.contains(to) || to.closest('[data-stop]')) return
+      close(false)
+    },
+    [close],
+  )
+
   useLayoutEffect(() => {
     if (hint === 'show') placeHint()
   }, [hint, today, placeHint])
@@ -138,8 +171,8 @@ export function NetworkMap() {
   return (
     <div className="mapwrap" ref={wrapRef}>
       <p className="map-caption">{HINT}</p>
-      <MapSvg className="map map-h" layout={horizontal} activeId={active?.id ?? null} pulse={pulse} onStop={onStop} />
-      <MapSvg className="map map-v" layout={vertical} activeId={active?.id ?? null} pulse={pulse} onStop={onStop} />
+      <MapSvg className="map map-h" layout={horizontal} activeId={active?.id ?? null} cardId={CARD_ID} pulse={pulse} onStop={onStop} />
+      <MapSvg className="map map-v" layout={vertical} activeId={active?.id ?? null} cardId={CARD_ID} pulse={pulse} onStop={onStop} />
       {hint !== 'done' && (
         <div
           ref={hintRef}
@@ -150,7 +183,9 @@ export function NetworkMap() {
           {HINT}
         </div>
       )}
-      {details && <StopCard ref={cardRef} details={details} style={cardStyle} onClose={close} />}
+      {details && (
+        <StopCard ref={cardRef} id={CARD_ID} details={details} style={cardStyle} onClose={() => close(true)} onBlur={onCardBlur} />
+      )}
     </div>
   )
 }

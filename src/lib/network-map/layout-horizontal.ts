@@ -17,6 +17,10 @@ const NAME = { size: 16, weight: 800 as const }
 const STOP_LABEL = { size: 13, weight: 400 as const }
 const TICK = { size: 14, weight: 600 as const }
 const STROKE_HALF = 4
+/** Months after the newest stop keep full spacing for this long, then the tail is squeezed into TAIL_MAX. */
+const TAIL_AFTER_LAST_STOP = 6
+const TAIL_MAX = 72
+const TICK_MIN_GAP = 44
 
 /** Boxes approximating a straight segment (axis-aligned or diagonal) for overlap checks. */
 export function segmentBoxes(x1: number, y1: number, x2: number, y2: number): Box[] {
@@ -41,7 +45,15 @@ export function numberStops(stops: Omit<MapStop, 'order'>[], dates: Map<string, 
 }
 
 export function layoutHorizontal(lines: MapLineData[], today: YearMonth): MapLayout {
-  const x = makeTimeScale({ start: '2020-01', knee: '2024-01', p0: 60, pKnee: 520, perMonthAfterKnee: 18 })
+  const newestStop = lines.flatMap((l) => l.stops.map((s) => s.date)).reduce((a, b) => (a > b ? a : b))
+  const x = makeTimeScale({
+    start: '2020-01',
+    knee: '2024-01',
+    p0: 60,
+    pKnee: 520,
+    perMonthAfterKnee: 18,
+    tail: { start: addMonths(newestStop, TAIL_AFTER_LAST_STOP), end: today, max: TAIL_MAX },
+  })
   const todayX = x(today)
   const lineOrder = lines.map((l) => l.line)
 
@@ -96,10 +108,14 @@ export function layoutHorizontal(lines: MapLineData[], today: YearMonth): MapLay
 
   const ticks: MapLabel[] = []
   const gridlines: MapLayout['gridlines'] = []
+  let prevTickX = -Infinity
   for (let year = 2020; `${year}-01` <= today; year++) {
     const tx = x(`${year}-01`)
+    // In the squeezed tail, years can sit closer than a label is wide: skip those.
+    if (tx - prevTickX < TICK_MIN_GAP) continue
     gridlines.push({ x1: tx, y1: GRID_TOP, x2: tx, y2: HEIGHT - 16 })
     if (todayX - tx >= 50) ticks.push({ text: String(year), x: tx + 4, y: AXIS_Y, anchor: 'start', ...TICK })
+    prevTickX = tx
   }
 
   const widest = Math.max(...lineLabels.map((lb) => labelBox(lb).x + labelBox(lb).w))

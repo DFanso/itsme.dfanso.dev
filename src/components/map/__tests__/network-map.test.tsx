@@ -48,6 +48,62 @@ describe('NetworkMap', () => {
     expect(document.activeElement).toBe(s)
   })
 
+  it('moves focus into the card when it opens, and points the stop at it', () => {
+    const { container } = render(<NetworkMap />)
+    const s = stop(container, 'cdx')
+    s.focus()
+    fireEvent.keyDown(s, { key: 'Enter' })
+    const card = screen.getByRole('dialog')
+    expect(card.contains(document.activeElement)).toBe(true)
+    expect(s.getAttribute('aria-controls')).toBe(card.id)
+  })
+
+  it('focuses the card only once it is visible (browsers refuse to focus hidden elements)', () => {
+    const seen: string[] = []
+    const real = HTMLElement.prototype.focus
+    const spy = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement, opts) {
+      if (this.getAttribute('role') === 'dialog') seen.push(this.style.visibility || 'visible')
+      real.call(this, opts)
+    })
+    const { container } = render(<NetworkMap />)
+    fireEvent.click(stop(container, 'devops'))
+    spy.mockRestore()
+    expect(seen).toEqual(['visible'])
+  })
+
+  it('returns focus to the stop without scrolling the page', () => {
+    const { container } = render(<NetworkMap />)
+    const s = stop(container, 'devops')
+    fireEvent.click(s)
+    const spy = vi.spyOn(s, 'focus')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(spy).toHaveBeenCalledWith({ preventScroll: true })
+  })
+
+  it('leaves focus where the visitor went when they close it by clicking elsewhere', () => {
+    const { container } = render(<NetworkMap />)
+    const outside = document.body.appendChild(document.createElement('button'))
+    fireEvent.click(stop(container, 'devops'))
+    outside.focus()
+    fireEvent.click(outside)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(outside)
+    outside.remove()
+  })
+
+  it('closes when keyboard focus moves on past the card', () => {
+    const { container } = render(<NetworkMap />)
+    const next = document.body.appendChild(document.createElement('a'))
+    next.href = '#next'
+    const s = stop(container, 'klexd')
+    s.focus()
+    fireEvent.keyDown(s, { key: 'Enter' })
+    act(() => next.focus())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(next)
+    next.remove()
+  })
+
   it('opens from the keyboard', () => {
     const { container } = render(<NetworkMap />)
     const s = stop(container, 'cdx')

@@ -188,6 +188,9 @@ body {
   padding: 0 18px 16px;
   box-shadow: 6px 6px 0 var(--ink);
 }
+.pop:focus {
+  outline: none; /* focused on open for keyboard/screen-reader users; the card itself is the indicator */
+}
 .pop-bar {
   height: 8px;
   margin: 0 -18px 14px;
@@ -415,6 +418,13 @@ footer.end small {
   .actions {
     min-width: 0;
   }
+}
+
+/* The horizontal map scales with its container; below 1000px its 13px labels
+   would render under ~9px, so narrower windows get the vertical map (and the
+   card as a bottom sheet) instead. layout-horizontal.test.ts caps the drawing
+   width that this breakpoint relies on. */
+@media (max-width: 999px) {
   .map-h,
   .hint {
     display: none;
