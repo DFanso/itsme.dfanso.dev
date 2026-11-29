@@ -34,9 +34,20 @@ export default defineConfig({
           // public/ untouched), so only crawl real pages.
           filter: ({ path }) => !/\.[a-z0-9]+$/i.test(path),
         },
-        // `/resume` is linked from the page footer, so crawlLinks finds it;
-        // it is also listed explicitly as a safety net.
-        pages: [{ path: '/resume' }],
+        // Both pages are listed explicitly (crawlLinks would find /resume
+        // from the footer anyway) so the generated sitemap is predictable.
+        // /resume is `noindex` (see its head()), so it stays out of the
+        // sitemap: listing a noindex URL sends search engines mixed signals.
+        pages: [
+          { path: '/' },
+          { path: '/resume', sitemap: { exclude: true } },
+          // The crawler also discovers the hero's PDF link; keep it out of the
+          // sitemap for the same reason, and don't try to prerender it.
+          { path: '/resume.pdf', prerender: { enabled: false }, sitemap: { exclude: true } },
+        ],
+        // Written at build time with that day's lastmod; replaces the old
+        // hand-maintained public/sitemap.xml.
+        sitemap: { enabled: true, host: 'https://itsme.dfanso.dev' },
       }),
     viteReact(),
     !isVitest && nitro(),

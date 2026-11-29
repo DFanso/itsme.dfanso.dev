@@ -29,7 +29,9 @@ const SITE_URL = 'https://itsme.dfanso.dev/'
 const TITLE = 'Leo Felcianas | Co-founder & Solution Architect'
 const DESCRIPTION =
   'Solution architect and co-founder in Colombo. I design, build and run cloud platforms. Senior Software Engineer at CD Extreme OPC, DevOps Engineer at Empite, co-founder of CodeXeed, KlexD and GameXeed.'
-const OG_IMAGE_URL = 'https://itsme.dfanso.dev/og-image.svg'
+// 1200×630 PNG: LinkedIn, X, Facebook and WhatsApp don't render SVG previews.
+const OG_IMAGE_URL = 'https://itsme.dfanso.dev/og-image.png'
+const OG_IMAGE_ALT = 'Leo Felcianas: a transit-style map of his career, one coloured line per company.'
 const PROFILE_IMAGE_URL = new URL(profileImage, SITE_URL).toString()
 
 export const Route = createRootRoute({
@@ -74,17 +76,20 @@ export const Route = createRootRoute({
         { property: 'og:title', content: TITLE },
         { property: 'og:description', content: DESCRIPTION },
         { property: 'og:image', content: OG_IMAGE_URL },
+        { property: 'og:image:type', content: 'image/png' },
+        { property: 'og:image:alt', content: OG_IMAGE_ALT },
         { property: 'og:image:width', content: '1200' },
         { property: 'og:image:height', content: '630' },
         { property: 'og:locale', content: 'en_US' },
         { property: 'og:site_name', content: 'Leo Felcianas' },
 
-        // Twitter
-        { property: 'twitter:card', content: 'summary_large_image' },
-        { property: 'twitter:url', content: canonicalUrl },
-        { property: 'twitter:title', content: TITLE },
-        { property: 'twitter:description', content: DESCRIPTION },
-        { property: 'twitter:image', content: OG_IMAGE_URL },
+        // Twitter / X reads `name=`, not `property=`
+        { name: 'twitter:card', content: 'summary_large_image' },
+        { name: 'twitter:url', content: canonicalUrl },
+        { name: 'twitter:title', content: TITLE },
+        { name: 'twitter:description', content: DESCRIPTION },
+        { name: 'twitter:image', content: OG_IMAGE_URL },
+        { name: 'twitter:image:alt', content: OG_IMAGE_ALT },
 
         { name: 'view-transition', content: 'same-origin' },
       ],
@@ -115,7 +120,26 @@ export const Route = createRootRoute({
             description: DESCRIPTION,
             url: SITE_URL,
             image: PROFILE_IMAGE_URL,
+            email: 'mailto:leogavin123@outlook.com',
             sameAs: ['https://github.com/DFanso', 'https://www.linkedin.com/in/leogavin/'],
+            address: {
+              '@type': 'PostalAddress',
+              addressLocality: 'Colombo',
+              addressCountry: 'LK',
+            },
+            worksFor: [
+              { '@type': 'Organization', name: 'CD Extreme OPC' },
+              { '@type': 'Organization', name: 'Empite' },
+              { '@type': 'Organization', name: 'CodeXeed', url: 'https://codexeed.com' },
+              { '@type': 'Organization', name: 'KlexD', url: 'https://klexd.com' },
+              { '@type': 'Organization', name: 'GameXeed', url: 'https://gamexeed.com' },
+            ],
+            subjectOf: {
+              '@type': 'DigitalDocument',
+              name: 'Résumé (PDF)',
+              url: `${SITE_URL}resume.pdf`,
+              encodingFormat: 'application/pdf',
+            },
             alumniOf: {
               '@type': 'CollegeOrUniversity',
               name: 'University of Plymouth',
@@ -141,13 +165,8 @@ export const Route = createRootRoute({
           children: JSON.stringify({
             '@context': 'https://schema.org',
             '@type': 'WebSite',
-            name: 'Leo Felcianas Portfolio',
+            name: 'Leo Felcianas',
             url: SITE_URL,
-            potentialAction: {
-              '@type': 'SearchAction',
-              target: `${SITE_URL}?s={search_term_string}`,
-              'query-input': 'required name=search_term_string',
-            },
           }),
         },
       ],

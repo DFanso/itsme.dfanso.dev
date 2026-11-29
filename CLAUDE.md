@@ -44,6 +44,12 @@ Text overlapping text, stops or lines on the map is the failure the owner flagge
 
 `src/styles/app.css`: tokens on `:root` (`--paper #ffffff`, `--ink #000000`, `--rule #e3e5e7`, `--muted #5b6066`); company line colours come from `companies[].color` and appear only on the map, the "Companies I run" bars, the stop card bar and the résumé bars. Light only. Under 1000px the horizontal map is hidden and the vertical one shown (its labels would otherwise render under ~9px), and the stop card becomes a bottom sheet; the page grids collapse to one column under 820px. Element selectors are scoped (`.sheet h1`, not `h1`) so they don't leak into `/resume`. Copy is sentence case: no ALL CAPS labels, no `·` meta strings, no `→` on links, no pill tags.
 
+### SEO
+
+- `sitemap.xml` is generated at build by TanStack Start (`sitemap` + `pages` in `vite.config.ts`); don't add one to `public/`. `/resume` is `noindex`, so it and `/resume.pdf` are excluded.
+- `public/og-image.png` (1200×630) is a static screenshot of the map with the name and title above it. Social networks don't render SVG, so keep it a PNG; re-shoot it when the map changes noticeably (new company or role).
+- Twitter tags use `name=`; JSON-LD has a Person (with `worksFor`) and a plain WebSite. `src/routes/__tests__/head.test.ts` pins these.
+
 ## Deployment
 
 Deploys to Vercel; `vercel.json` sets the build/install commands and cache/security headers (no Vercel-specific Nitro preset is configured — the build uses Nitro's default `node-server` preset). Canonical/OG URLs are computed per-route in `__root.tsx`'s `head()` from `SITE_URL = 'https://itsme.dfanso.dev/'`.
