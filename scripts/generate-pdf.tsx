@@ -10,6 +10,7 @@ import {
 } from '@react-pdf/renderer';
 
 import { profile, companies, education, certifications, skillGroups } from '../src/data/portfolio.js';
+import { formatRange } from '../src/lib/dates.js';
 
 // ── Colours ───────────────────────────────────────────────────────────────────
 const C = {
@@ -186,8 +187,8 @@ const ContactRow = ({ label, value, href }: { label: string; value: string; href
 const ResumePDF = () => {
     const allExperience = companies.flatMap(c =>
         c.roles
-            .filter(r => r.type !== 'VOL' && r.type !== 'VID')
-            .map(r => ({ company: c.company, ...r }))
+            .filter(r => r.kind !== 'volunteer' && r.kind !== 'video')
+            .map(r => ({ company: c.company, period: formatRange(r.start, r.end, 'resume'), ...r }))
     );
 
     return (
@@ -251,7 +252,7 @@ const ResumePDF = () => {
                             <View key={edu.institution} style={s.eduItem}>
                                 <Text style={s.eduDeg}>{edu.degree}</Text>
                                 <Text style={s.eduInst}>{edu.institution}</Text>
-                                <Text style={s.eduMeta}>{edu.period}</Text>
+                                <Text style={s.eduMeta}>{formatRange(edu.start, edu.end, 'resume')}</Text>
                                 <Text style={s.eduMeta}>{edu.location}</Text>
                                 {edu.grade ? <Text style={s.eduGrade}>First Class Honours</Text> : null}
                             </View>
@@ -278,7 +279,7 @@ const ResumePDF = () => {
                                     </View>
                                 ))}
                                 <View style={s.techRow}>
-                                    {exp.tech.map(t => <Text key={t.name} style={s.techTag}>{t.name}</Text>)}
+                                    {exp.tech.map(t => <Text key={t} style={s.techTag}>{t}</Text>)}
                                 </View>
                             </View>
                         ))}

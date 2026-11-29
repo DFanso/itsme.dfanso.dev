@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { certifications, companies, education, profile, skillGroups } from '../data/portfolio'
+import { formatRange } from '../lib/dates'
 
 // Ported from src-astro/pages/resume.astro (362 lines) — a standalone,
 // print-optimized CV page. Unlike every other page in this app, the Astro
@@ -16,7 +17,9 @@ import { certifications, companies, education, profile, skillGroups } from '../d
 //    (built for the fixed-viewport terminal), which would otherwise clip
 //    this page's content (an A4 sheet, taller than most viewports) instead
 //    of letting it scroll like the original standalone document did.
-const allExperience = companies.flatMap((c) => c.roles.map((r) => ({ company: c.company, ...r })))
+const allExperience = companies.flatMap((c) =>
+  c.roles.map((r) => ({ company: c.company, period: formatRange(r.start, r.end, 'resume'), ...r })),
+)
 
 const RESUME_URL = 'https://itsme.dfanso.dev/resume'
 const TITLE = `${profile.name} — Resume`
@@ -140,7 +143,7 @@ function ResumePage() {
                 <div className="edu-degree">{edu.degree}</div>
                 <div className="edu-institution">{edu.institution}</div>
                 <div className="edu-meta">
-                  {edu.period} · {edu.location}
+                  {formatRange(edu.start, edu.end, 'resume')} · {edu.location}
                 </div>
                 {edu.grade && <div className="edu-grade">🏆 {edu.grade}</div>}
               </div>
@@ -166,8 +169,8 @@ function ResumePage() {
                 </ul>
                 <div className="exp-tech">
                   {exp.tech.map((t) => (
-                    <span className="tech-tag" key={t.name}>
-                      {t.name}
+                    <span className="tech-tag" key={t}>
+                      {t}
                     </span>
                   ))}
                 </div>
