@@ -11,7 +11,15 @@ import { nitro } from 'nitro/vite'
 // run). They're not needed to run unit tests, so skip them when VITEST is set.
 const isVitest = !!process.env.VITEST
 
+// The month the site was built, as 'YYYY-MM'. The network map starts from it
+// and switches to the visitor's real month after hydration (see useToday).
+const now = new Date()
+const BUILD_MONTH = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+
 export default defineConfig({
+  define: {
+    __BUILD_MONTH__: JSON.stringify(BUILD_MONTH),
+  },
   plugins: [
     tailwindcss(),
     !isVitest &&
