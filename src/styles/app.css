@@ -39,11 +39,22 @@ body {
 
 .title {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 32px;
   align-items: end;
   padding-bottom: 28px;
   border-bottom: 3px solid var(--ink);
+}
+
+/* The photo is framed like the map's interchange stop: a thick black ring. */
+.you {
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  border: 6px solid var(--ink);
+  object-fit: cover;
+  object-position: 30% 20%;
+  align-self: center;
 }
 
 .sheet h1 {
@@ -176,6 +187,36 @@ body {
   border-left-color: var(--ink);
 }
 
+/* Load sequence (timings from src/lib/network-map/motion.ts): solid runs draw
+   in date order, dotted gaps fade in. CSS-only, so it plays from first paint,
+   before hydration; without motion preference the lines are simply there. */
+@media (prefers-reduced-motion: no-preference) {
+  .map .seg {
+    animation: draw 0.8s cubic-bezier(0.3, 0.6, 0.3, 1) var(--dd, 0s) both;
+  }
+  .map .seg-dotted {
+    animation-name: fade-in;
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* The stop card */
 .pop {
   position: absolute;
@@ -272,6 +313,14 @@ body {
   font-size: 15px;
   color: var(--muted);
 }
+.built a .dest {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
 .built a:hover b {
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -302,10 +351,25 @@ body {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 40px;
 }
+/* Each company starts like a line on the map: a stop, then the line running on. */
 .co .bar {
-  height: 8px;
-  border-radius: 4px;
-  margin-bottom: 18px;
+  position: relative;
+  height: 10px;
+  border-radius: 5px;
+  margin: 0 0 22px 11px;
+}
+.co .bar::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 3.5px solid var(--ink);
+  box-sizing: border-box;
 }
 .co h3 {
   font-size: 24px;
@@ -408,7 +472,30 @@ footer.end small {
   .sheet {
     padding: 28px 16px;
   }
-  .title,
+  .title {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 18px;
+  }
+  /* Photo and name share a row; the intro and buttons run full width below. */
+  .title > div:not(.actions) {
+    display: contents;
+  }
+  .title h1 {
+    align-self: center;
+  }
+  .title .lede,
+  .title .actions {
+    grid-column: 1 / -1;
+  }
+  .title .lede {
+    margin-top: 0;
+  }
+  .you {
+    width: 84px;
+    height: 84px;
+    border-width: 4.5px;
+    align-self: start;
+  }
   .built-grid,
   .cos,
   .two,

@@ -9,6 +9,7 @@ export function Built() {
           <a key={p.name} href={p.url}>
             <b>{p.name}</b>
             <span>{p.blurb}</span>
+            <span className="dest">{p.url.replace(/^https?:\/\//, '')}</span>
           </a>
         ))}
       </div>

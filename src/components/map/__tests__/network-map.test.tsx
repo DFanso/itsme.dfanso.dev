@@ -139,7 +139,9 @@ describe('NetworkMap', () => {
   it('shows the hint until the first stop is opened', () => {
     vi.useFakeTimers()
     const { container } = render(<NetworkMap />)
-    act(() => vi.advanceTimersByTime(2100))
+    act(() => vi.advanceTimersByTime(2900))
+    expect(container.querySelector('.hint.show')).toBeNull() // still drawing
+    act(() => vi.advanceTimersByTime(100))
     expect(container.querySelector('.hint.show')?.textContent).toBe('Tap any stop to see what I did there')
     fireEvent.click(stop(container, 'intern'))
     expect(container.querySelector('.hint.show')).toBeNull()

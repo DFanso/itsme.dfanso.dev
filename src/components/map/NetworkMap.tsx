@@ -3,6 +3,7 @@ import { getStopDetails } from '../../lib/network-map/details'
 import { layoutHorizontal } from '../../lib/network-map/layout-horizontal'
 import { layoutVertical } from '../../lib/network-map/layout-vertical'
 import { buildMapLines } from '../../lib/network-map/lines'
+import { DRAW } from '../../lib/network-map/motion'
 import { placeCard } from '../../lib/network-map/place'
 import type { MapStop } from '../../lib/network-map/types'
 import { useToday } from '../../lib/useToday'
@@ -10,7 +11,6 @@ import { MapSvg } from './MapSvg'
 import { StopCard } from './StopCard'
 
 const HINT = 'Tap any stop to see what I did there'
-const HINT_DELAY_MS = 2100
 const HINT_GAP = 14
 const CARD_ID = 'stop-card'
 
@@ -42,7 +42,7 @@ export function NetworkMap() {
       setHint((h) => (h === 'waiting' ? 'show' : h))
       return
     }
-    const t = window.setTimeout(() => setHint((h) => (h === 'waiting' ? 'show' : h)), HINT_DELAY_MS)
+    const t = window.setTimeout(() => setHint((h) => (h === 'waiting' ? 'show' : h)), DRAW.hintMs)
     return () => window.clearTimeout(t)
   }, [])
 
