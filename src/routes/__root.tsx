@@ -2,9 +2,12 @@ import type { ReactNode } from 'react'
 import { Outlet, createRootRoute, HeadContent, Scripts } from '@tanstack/react-router'
 import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/react'
+import '@fontsource/overpass/400.css'
+import '@fontsource/overpass/600.css'
+import '@fontsource/overpass/800.css'
+import '@fontsource/overpass/900.css'
 import appCss from '../styles/app.css?url'
 import profileImage from '../assets/profile.webp'
-import { CrtOverlay } from '../components/effects/CrtOverlay'
 import { NotFound } from '../components/NotFound'
 
 // Ported from src-astro/layouts/Layout.astro:27-148. Layout.astro computed
@@ -23,9 +26,9 @@ import { NotFound } from '../components/NotFound'
 // description, og/twitter title+description), which dedupe cleanly by
 // `name`/`property` (first match wins, and matches are walked leaf-first).
 const SITE_URL = 'https://itsme.dfanso.dev/'
-const TITLE = 'Leo Felcianas - DevOps Engineer & Software Engineer'
+const TITLE = 'Leo Felcianas | Co-founder & Solution Architect'
 const DESCRIPTION =
-  'DevOps & Software Engineer crafting efficient and scalable solutions. Expert in cloud architecture, containerization, and modern development practices.'
+  'Solution architect and co-founder in Colombo. I design, build and run cloud platforms. Senior Software Engineer at CD Extreme OPC, DevOps Engineer at Empite, co-founder of CodeXeed, KlexD and GameXeed.'
 const OG_IMAGE_URL = 'https://itsme.dfanso.dev/og-image.svg'
 const PROFILE_IMAGE_URL = new URL(profileImage, SITE_URL).toString()
 
@@ -50,10 +53,10 @@ export const Route = createRootRoute({
         {
           name: 'keywords',
           content:
-            'DevOps Engineer, Software Developer, Backend Developer, Cloud Architecture, Containerization, CI/CD, Kubernetes, Docker, NestJS, TypeScript',
+            'Solution Architect, DevOps Engineer, Software Engineer, Cloud Architecture, AWS, Azure, Kubernetes, Docker, NestJS, TypeScript, CodeXeed, KlexD, GameXeed',
         },
-        { name: 'msapplication-TileColor', content: '#1a1b26' },
-        { name: 'theme-color', content: '#1a1b26' },
+        { name: 'msapplication-TileColor', content: '#ffffff' },
+        { name: 'theme-color', content: '#ffffff' },
         { name: 'robots', content: 'index, follow' },
         { name: 'googlebot', content: 'index, follow' },
         { name: 'revisit-after', content: '7 days' },
@@ -62,7 +65,7 @@ export const Route = createRootRoute({
         // Web App Manifest
         { name: 'mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
-        { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
+        { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
         { name: 'apple-mobile-web-app-title', content: 'Leo Felcianas' },
 
         // Open Graph / Facebook
@@ -94,19 +97,11 @@ export const Route = createRootRoute({
         {
           rel: 'icon',
           type: 'image/svg+xml',
-          href: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90' font-family='Fira Code' font-weight='bold' text-anchor='middle' x='50' y='50' dominant-baseline='middle' fill='%237aa2f7'>LF</text></svg>",
+          href: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90' font-family='Overpass' font-weight='900' text-anchor='middle' x='50' y='50' dominant-baseline='middle' fill='%23000000'>LF</text></svg>",
         },
 
         // Web App Manifest
         { rel: 'manifest', href: '/manifest.json' },
-
-        // Preconnect to external resources
-        { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-        { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: '' },
-        {
-          rel: 'stylesheet',
-          href: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap',
-        },
       ],
       scripts: [
         // Structured Data / JSON-LD — Person schema (Layout.astro:89-108)
@@ -116,19 +111,22 @@ export const Route = createRootRoute({
             '@context': 'https://schema.org',
             '@type': 'Person',
             name: 'Leo Felcianas',
-            jobTitle: 'DevOps Engineer & Software Engineer',
+            jobTitle: 'Co-founder & Solution Architect',
             description: DESCRIPTION,
             url: SITE_URL,
             image: PROFILE_IMAGE_URL,
-            sameAs: ['https://github.com/dfansoo', 'https://linkedin.com/in/dfanso'],
+            sameAs: ['https://github.com/DFanso', 'https://www.linkedin.com/in/leogavin/'],
             alumniOf: {
               '@type': 'CollegeOrUniversity',
               name: 'University of Plymouth',
               sameAs: 'https://www.plymouth.ac.uk/',
             },
             knowsAbout: [
+              'Solution Architecture',
               'DevOps',
               'Cloud Architecture',
+              'AWS',
+              'Azure',
               'Backend Development',
               'Kubernetes',
               'Docker',
@@ -173,13 +171,8 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
       <head>
         <HeadContent />
       </head>
-      <body className="bg-[var(--bg)] text-[var(--text)] h-screen overflow-hidden font-mono selection:bg-[var(--primary)] selection:text-[var(--bg)]">
-        <div className="fixed inset-0 -z-10 bg-[var(--bg)]">
-          <div className="absolute inset-0 bg-[var(--bg)]" />
-        </div>
-        <main className="relative h-full">{children}</main>
-
-        <CrtOverlay />
+      <body className="min-h-screen">
+        <main>{children}</main>
 
         <Analytics />
         <SpeedInsights />
