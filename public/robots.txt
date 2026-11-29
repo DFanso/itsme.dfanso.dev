@@ -5,8 +5,6 @@ Allow: /
 # Sitemap
 Sitemap: https://itsme.dfanso.dev/sitemap.xml
 
-# Ensure crawl efficiency
-Crawl-delay: 5
 
 # Block specific directories if needed
 # Disallow: /private/ 
