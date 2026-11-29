@@ -28,6 +28,11 @@ export default defineConfig({
           enabled: true,
           crawlLinks: true,
           failOnError: true,
+          // Crawling follows every <a href>, including the hero's
+          // `/resume.pdf` download. The prerenderer writes responses back
+          // as text, which corrupts the binary PDF (already copied from
+          // public/ untouched), so only crawl real pages.
+          filter: ({ path }) => !/\.[a-z0-9]+$/i.test(path),
         },
         // `/resume` is linked from the page footer, so crawlLinks finds it;
         // it is also listed explicitly as a safety net.

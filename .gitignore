@@ -31,3 +31,6 @@ public/resume.pdf
 
 # brainstorming mockups
 .superpowers/
+
+# TanStack Start build scratch
+.tanstack/

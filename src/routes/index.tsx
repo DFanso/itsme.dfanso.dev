@@ -1,10 +1,4 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { HomePage } from '../components/home/HomePage'
 
-// Placeholder until the network map home page lands.
-export const Route = createFileRoute('/')({
-  component: () => (
-    <main>
-      <h1>Leo Felcianas</h1>
-    </main>
-  ),
-})
+export const Route = createFileRoute('/')({ component: HomePage })
