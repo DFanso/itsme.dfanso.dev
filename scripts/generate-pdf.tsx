@@ -2,299 +2,206 @@
  * generate-pdf.tsx
  * Generates public/resume.pdf using @react-pdf/renderer (no browser needed).
  * Usage: yarn generate:cv
+ *
+ * Same identity as the site: Overpass, black on white, thick black rules,
+ * each company marked by its map-line colour. Content comes from
+ * src/data/portfolio.ts via src/lib/resume.ts, shared with /resume.
  */
 
-import React from 'react';
-import {
-    Document, Page, Text, View, Link, StyleSheet, renderToFile,
-} from '@react-pdf/renderer';
+import React from 'react'
+import { Document, Font, Link, Page, StyleSheet, Text, View, renderToFile } from '@react-pdf/renderer'
 
-import { profile, companies, education, certifications, skillGroups } from '../src/data/portfolio.js';
-import { formatRange } from '../src/lib/dates.js';
+import { certifications, education, profile, skillGroups } from '../src/data/portfolio.js'
+import { formatRange } from '../src/lib/dates.js'
+import { resumeExperience, resumeYear } from '../src/lib/resume.js'
 
-// ── Colours ───────────────────────────────────────────────────────────────────
-const C = {
-    dark:    '#0f172a',
-    mid:     '#334155',
-    muted:   '#64748b',
-    border:  '#e2e8f0',
-    blue:    '#2563eb',
-    accent:  '#0284c7',
-    tagBg:   '#dbeafe',
-    tagText: '#1d4ed8',
-    tagBdr:  '#bfdbfe',
-    honBg:   '#fef9c3',
-    honText: '#854d0e',
-    honBdr:  '#fde047',
-    white:   '#ffffff',
-    hdrBg:   '#0f172a',
-    hdrSub:  '#94a3b8',
-    hdrLink: '#7dd3fc',
-    sideBg:  '#f8fafc',
-};
+// ── Font ──────────────────────────────────────────────────────────────────────
+// Resolved like OUTPUT below (no @types/node in this repo, so no createRequire).
+const localPath = (rel: string) => new URL(rel, import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')
+const overpass = (weight: number) => localPath(`../node_modules/@fontsource/overpass/files/overpass-latin-${weight}-normal.woff`)
+Font.register({
+  family: 'Overpass',
+  fonts: [
+    { src: overpass(400), fontWeight: 400 },
+    { src: overpass(600), fontWeight: 600 },
+    { src: overpass(800), fontWeight: 800 },
+    { src: overpass(900), fontWeight: 900 },
+  ],
+})
+// Keep words whole; react-pdf hyphenates aggressively by default.
+Font.registerHyphenationCallback((word) => [word])
 
-// ── Styles ────────────────────────────────────────────────────────────────────
+// ── Tokens ────────────────────────────────────────────────────────────────────
+const INK = '#000000'
+const MUTED = '#5b6066'
+
+// Unitless lineHeight multiplies the element's OWN fontSize (react-pdf
+// defaults it to 18, not the inherited size), so text styles set both.
 const s = StyleSheet.create({
-    // Page: two-column layout via flex row
-    page: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        fontFamily: 'Helvetica',
-        fontSize: 9,
-        backgroundColor: C.white,
-        paddingTop: 28,
-        paddingBottom: 28,
-        paddingLeft: 28,
-        paddingRight: 28,
-    },
+  page: { fontFamily: 'Overpass', fontSize: 8.5, color: INK, padding: '34 36 30' },
 
-    // ── Header (full width) ──
-    header: {
-        width: '100%',
-        backgroundColor: C.hdrBg,
-        paddingTop: 16,
-        paddingBottom: 14,
-        paddingLeft: 14,
-        paddingRight: 14,
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-end',
-        marginBottom: 0,
-    },
-    hdrLeft:  { flex: 1, paddingRight: 12 },
-    hdrName:  { fontSize: 24, fontFamily: 'Helvetica-Bold', color: C.white },
-    hdrTitle: { fontSize: 9, color: C.hdrSub, marginTop: 4 },
-    hdrRight: { flexDirection: 'column', alignItems: 'flex-end' },
-    hdrRow:   { flexDirection: 'row', alignItems: 'center', marginBottom: 3 },
-    hdrLabel: { fontSize: 7.5, color: C.hdrSub, marginRight: 4 },
-    hdrLink:  { fontSize: 7.5, color: C.hdrLink, textDecoration: 'none' },
-    hdrText:  { fontSize: 7.5, color: '#cbd5e1' },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingBottom: 12, borderBottom: `2.5 solid ${INK}` },
+  name: { fontSize: 30, fontWeight: 900, letterSpacing: -0.9, lineHeight: 1 },
+  title: { fontSize: 11, fontWeight: 600, marginTop: 6 },
+  contact: { alignItems: 'flex-end' },
+  contactRow: { flexDirection: 'row', marginTop: 2 },
+  contactLabel: { fontSize: 7.5, color: MUTED, marginRight: 5 },
+  contactValue: { fontSize: 8, color: INK, textDecoration: 'none' },
 
-    // ── Sidebar ──
-    sidebar: {
-        width: '30%',
-        backgroundColor: C.sideBg,
-        paddingTop: 10,
-        paddingBottom: 10,
-        paddingLeft: 12,
-        paddingRight: 10,
-        borderRight: `1 solid ${C.border}`,
-    },
+  body: { flexDirection: 'row', marginTop: 16 },
+  main: { flex: 1, paddingRight: 22 },
+  side: { width: 170 },
 
-    // ── Main ──
-    main: {
-        width: '70%',
-        paddingTop: 10,
-        paddingBottom: 10,
-        paddingLeft: 12,
-        paddingRight: 12,
-    },
+  // Spacing goes between items, never after the last one: a trailing margin
+  // that crosses the page edge makes react-pdf emit a blank extra page.
+  section: { marginBottom: 14 },
+  last: { marginBottom: 0 },
+  sectionTitle: { fontSize: 11, fontWeight: 800, letterSpacing: -0.2, paddingBottom: 4, marginBottom: 8, borderBottom: `1 solid ${INK}` },
 
-    // ── Section ──
-    section:      { marginBottom: 12 },
-    sectionTitle: {
-        fontSize: 6.5,
-        fontFamily: 'Helvetica-Bold',
-        letterSpacing: 1.4,
-        color: C.blue,
-        borderBottom: `1.5 solid ${C.blue}`,
-        paddingBottom: 2,
-        marginBottom: 7,
-    },
+  company: { marginBottom: 10 },
+  companyHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
+  companyBar: { width: 24, height: 3, marginRight: 7 },
+  companyName: { fontSize: 10.5, fontWeight: 800 },
 
-    // ── Experience ──
-    expItem:    { marginBottom: 10 },
-    expHeader:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 1 },
-    expTitle:   { fontSize: 9.5, fontFamily: 'Helvetica-Bold', color: C.dark, flex: 1, paddingRight: 8 },
-    expPeriod:  { fontSize: 7, color: C.muted },
-    expCompany: { fontSize: 8, color: C.blue, marginBottom: 4 },
+  role: { marginBottom: 7, paddingLeft: 31 },
+  roleHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 2 },
+  roleTitle: { fontSize: 9.5, fontWeight: 600, flex: 1, paddingRight: 8 },
+  rolePeriod: { fontSize: 8, color: MUTED },
+  bullet: { flexDirection: 'row', marginBottom: 1.5 },
+  bulletMark: { width: 8, fontSize: 8.5, lineHeight: 1.45 },
+  bulletText: { flex: 1, fontSize: 8.5, lineHeight: 1.45 },
+  tech: { fontSize: 7.5, color: MUTED, marginTop: 3, lineHeight: 1.4 },
 
-    bullet:     { flexDirection: 'row', marginBottom: 2 },
-    bulletDot:  { fontSize: 8, color: C.accent, marginRight: 5, lineHeight: 1.5 },
-    bulletText: { fontSize: 8, color: C.mid,    flex: 1,        lineHeight: 1.5 },
+  summary: { fontSize: 8.5, lineHeight: 1.5 },
+  item: { marginBottom: 7 },
+  itemName: { fontSize: 8.5, fontWeight: 600, lineHeight: 1.3 },
+  itemMeta: { fontSize: 8, color: MUTED, marginTop: 1, lineHeight: 1.35 },
+  skillName: { fontSize: 8, fontWeight: 600 },
+  skillLine: { fontSize: 8, color: MUTED, lineHeight: 1.4, marginBottom: 5 },
+})
 
-    techRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 5, gap: 3 },
-    techTag: {
-        fontSize: 6.5,
-        backgroundColor: C.tagBg,
-        color: C.tagText,
-        border: `0.5 solid ${C.tagBdr}`,
-        borderRadius: 2,
-        paddingTop: 1, paddingBottom: 1,
-        paddingLeft: 3, paddingRight: 3,
-    },
+// ── Pieces ────────────────────────────────────────────────────────────────────
+const Section = ({ title, last, children }: { title: string; last?: boolean; children: React.ReactNode }) => (
+  <View style={last ? [s.section, s.last] : s.section}>
+    <Text style={s.sectionTitle} minPresenceAhead={40}>
+      {title}
+    </Text>
+    {children}
+  </View>
+)
 
-    // ── Education ──
-    eduItem:  { marginBottom: 9 },
-    eduDeg:   { fontSize: 8.5, fontFamily: 'Helvetica-Bold', color: C.dark },
-    eduInst:  { fontSize: 8, color: C.blue, marginTop: 1 },
-    eduMeta:  { fontSize: 7, color: C.muted, marginTop: 1 },
-    eduGrade: {
-        fontSize: 6.5,
-        backgroundColor: C.honBg,
-        color: C.honText,
-        border: `0.5 solid ${C.honBdr}`,
-        borderRadius: 2,
-        paddingTop: 1, paddingBottom: 1,
-        paddingLeft: 3, paddingRight: 3,
-        marginTop: 3,
-        alignSelf: 'flex-start',
-    },
-
-    // ── Certifications ──
-    certItem:   { marginBottom: 8 },
-    certName:   { fontSize: 8.5, fontFamily: 'Helvetica-Bold', color: C.dark },
-    certIssuer: { fontSize: 8, color: C.blue, marginTop: 1 },
-    certMeta:   { fontSize: 7, color: C.muted, marginTop: 1 },
-
-    // ── Skills ──
-    skillGroup: { marginBottom: 6 },
-    skillLabel: { fontSize: 7, fontFamily: 'Helvetica-Bold', color: C.mid, marginBottom: 3 },
-    skillTags:  { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
-    skillTag:   {
-        fontSize: 6.5,
-        backgroundColor: C.white,
-        border: `0.5 solid ${C.border}`,
-        borderRadius: 2,
-        paddingTop: 1, paddingBottom: 1,
-        paddingLeft: 3, paddingRight: 3,
-        color: C.mid,
-    },
-
-    // ── Summary ──
-    summaryText: { fontSize: 8, color: C.mid, lineHeight: 1.6 },
-
-    // ── Divider ──
-    divider: { borderBottom: `0.5 solid ${C.border}`, marginBottom: 8 },
-});
-
-// ── Small helpers ─────────────────────────────────────────────────────────────
-const SectionTitle = ({ children }: { children: string }) => (
-    <View style={s.sectionTitle}><Text>{children.toUpperCase()}</Text></View>
-);
-
-const ContactRow = ({ label, value, href }: { label: string; value: string; href?: string }) => (
-    <View style={s.hdrRow}>
-        <Text style={s.hdrLabel}>{label}</Text>
-        {href
-            ? <Link src={href} style={s.hdrLink}>{value}</Link>
-            : <Text style={s.hdrText}>{value}</Text>
-        }
-    </View>
-);
+const Contact = ({ label, value, href }: { label: string; value: string; href?: string }) => (
+  <View style={s.contactRow}>
+    <Text style={s.contactLabel}>{label}</Text>
+    {href ? (
+      <Link src={href} style={s.contactValue}>
+        {value}
+      </Link>
+    ) : (
+      <Text style={s.contactValue}>{value}</Text>
+    )}
+  </View>
+)
 
 // ── Document ──────────────────────────────────────────────────────────────────
-const ResumePDF = () => {
-    const allExperience = companies.flatMap(c =>
-        c.roles
-            .filter(r => r.kind !== 'volunteer' && r.kind !== 'video')
-            .map(r => ({ company: c.company, period: formatRange(r.start, r.end, 'resume'), ...r }))
-    );
+const experience = resumeExperience()
 
-    return (
-        <Document title={`${profile.name} — Resume`} author={profile.name}>
-            <Page size="A4" style={s.page}>
+const ResumePDF = () => (
+  <Document title={`${profile.name}, résumé`} author={profile.name} subject={profile.title}>
+    <Page size="A4" style={s.page}>
+      <View style={s.header}>
+        <View>
+          <Text style={s.name}>{profile.name}</Text>
+          <Text style={s.title}>{profile.title}</Text>
+        </View>
+        <View style={s.contact}>
+          <Contact label="Based in" value="Colombo, Sri Lanka" />
+          <Contact label="Email" value={profile.email} href={`mailto:${profile.email}`} />
+          <Contact label="LinkedIn" value={profile.linkedinHandle} href={profile.linkedin} />
+          <Contact label="Portfolio" value={profile.portfolioHandle} href={profile.portfolio} />
+          <Contact label="GitHub" value={profile.githubHandle} href={profile.github} />
+        </View>
+      </View>
 
-                {/* ══ Header ══════════════════════════════════════════════ */}
-                <View style={s.header}>
-                    <View style={s.hdrLeft}>
-                        <Text style={s.hdrName}>{profile.name}</Text>
-                        <Text style={s.hdrTitle}>{profile.title}</Text>
-                    </View>
-                    <View style={s.hdrRight}>
-                        <ContactRow label="Location:" value={profile.location} />
-                        <ContactRow label="Email:"    value={profile.email}    href={`mailto:${profile.email}`} />
-                        <ContactRow label="LinkedIn:" value={profile.linkedinHandle} href={profile.linkedin} />
-                        <ContactRow label="Portfolio:" value={profile.portfolioHandle} href={profile.portfolio} />
-                        <ContactRow label="GitHub:"   value={profile.githubHandle}   href={profile.github} />
-                    </View>
+      <View style={s.body}>
+        <View style={s.main}>
+          <Section title="Experience" last>
+            {experience.map((c, i) => (
+              <View key={c.company} style={i === experience.length - 1 ? [s.company, s.last] : s.company}>
+                <View style={s.companyHead} minPresenceAhead={60}>
+                  <View style={[s.companyBar, { backgroundColor: c.color }]} />
+                  <Text style={s.companyName}>{c.company}</Text>
                 </View>
-
-                {/* ══ Sidebar ═════════════════════════════════════════════ */}
-                <View style={s.sidebar}>
-
-                    {/* About */}
-                    <View style={s.section}>
-                        <SectionTitle>About</SectionTitle>
-                        <Text style={s.summaryText}>{profile.summary}</Text>
+                {c.roles.map((r) => (
+                  <View key={r.id} style={s.role} wrap={false}>
+                    <View style={s.roleHead}>
+                      <Text style={s.roleTitle}>{r.title}</Text>
+                      <Text style={s.rolePeriod}>{r.period}</Text>
                     </View>
+                    {r.responsibilities.map((line) => (
+                      <View key={line} style={s.bullet}>
+                        <Text style={s.bulletMark}>–</Text>
+                        <Text style={s.bulletText}>{line}</Text>
+                      </View>
+                    ))}
+                    {r.tech.length > 0 && <Text style={s.tech}>{r.tech.join(', ')}</Text>}
+                  </View>
+                ))}
+              </View>
+            ))}
+          </Section>
+        </View>
 
-                    {/* Skills */}
-                    <View style={s.section}>
-                        <SectionTitle>Technical Skills</SectionTitle>
-                        {skillGroups.map(g => (
-                            <View key={g.name} style={s.skillGroup}>
-                                <Text style={s.skillLabel}>{g.name}</Text>
-                                <View style={s.skillTags}>
-                                    {g.skills.map(sk => <Text key={sk} style={s.skillTag}>{sk}</Text>)}
-                                </View>
-                            </View>
-                        ))}
-                    </View>
+        <View style={s.side}>
+          <Section title="About">
+            <Text style={s.summary}>{profile.summary}</Text>
+          </Section>
 
-                    {/* Certifications */}
-                    <View style={s.section}>
-                        <SectionTitle>Certifications</SectionTitle>
-                        {certifications.map(cert => (
-                            <View key={cert.name} style={s.certItem}>
-                                <Text style={s.certName}>{cert.name}</Text>
-                                <Text style={s.certIssuer}>{cert.issuer}</Text>
-                                <Text style={s.certMeta}>{cert.date}{cert.expiry ? `  |  ${cert.expiry}` : ''}</Text>
-                                {cert.id ? <Text style={s.certMeta}>{cert.id}</Text> : null}
-                            </View>
-                        ))}
-                    </View>
+          <Section title="Skills">
+            {skillGroups.map((g) => (
+              <View key={g.name} wrap={false}>
+                <Text style={s.skillName}>{g.name}</Text>
+                <Text style={s.skillLine}>{g.skills.join(', ')}</Text>
+              </View>
+            ))}
+          </Section>
 
-                    {/* Education */}
-                    <View style={s.section}>
-                        <SectionTitle>Education</SectionTitle>
-                        {education.map(edu => (
-                            <View key={edu.institution} style={s.eduItem}>
-                                <Text style={s.eduDeg}>{edu.degree}</Text>
-                                <Text style={s.eduInst}>{edu.institution}</Text>
-                                <Text style={s.eduMeta}>{formatRange(edu.start, edu.end, 'resume')}</Text>
-                                <Text style={s.eduMeta}>{edu.location}</Text>
-                                {edu.grade ? <Text style={s.eduGrade}>First Class Honours</Text> : null}
-                            </View>
-                        ))}
-                    </View>
+          <Section title="Certifications">
+            {certifications.map((c) => (
+              <View key={c.name} style={s.item} wrap={false}>
+                <Text style={s.itemName}>{c.name}</Text>
+                <Text style={s.itemMeta}>
+                  {c.issuer}, {resumeYear(c.date)}
+                  {c.expiry ? `. Valid to ${resumeYear(c.expiry)}` : ''}
+                </Text>
+                {c.id ? <Text style={s.itemMeta}>{c.id}</Text> : null}
+              </View>
+            ))}
+          </Section>
 
-                </View>
-
-                {/* ══ Main — Experience ════════════════════════════════════ */}
-                <View style={s.main}>
-                    <View style={s.section}>
-                        <SectionTitle>Experience</SectionTitle>
-                        {allExperience.map((exp, i) => (
-                            <View key={i} style={s.expItem} wrap={false}>
-                                <View style={s.expHeader}>
-                                    <Text style={s.expTitle}>{exp.title}</Text>
-                                    <Text style={s.expPeriod}>{exp.period}</Text>
-                                </View>
-                                <Text style={s.expCompany}>{exp.company}</Text>
-                                {exp.responsibilities.map((r, j) => (
-                                    <View key={j} style={s.bullet}>
-                                        <Text style={s.bulletDot}>-</Text>
-                                        <Text style={s.bulletText}>{r}</Text>
-                                    </View>
-                                ))}
-                                <View style={s.techRow}>
-                                    {exp.tech.map(t => <Text key={t} style={s.techTag}>{t}</Text>)}
-                                </View>
-                            </View>
-                        ))}
-                    </View>
-                </View>
-
-            </Page>
-        </Document>
-    );
-};
+          <Section title="Education" last>
+            {[...education].reverse().map((e) => (
+              <View key={e.id} style={s.item} wrap={false}>
+                <Text style={s.itemName}>{e.degree}</Text>
+                <Text style={s.itemMeta}>{e.institution}</Text>
+                <Text style={s.itemMeta}>{formatRange(e.start, e.end, 'resume')}</Text>
+                {e.grade ? <Text style={s.itemMeta}>{e.grade}</Text> : null}
+              </View>
+            ))}
+          </Section>
+        </View>
+      </View>
+    </Page>
+  </Document>
+)
 
 // ── Generate ──────────────────────────────────────────────────────────────────
-const OUTPUT = new URL('../public/resume.pdf', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
+const OUTPUT = localPath('../public/resume.pdf')
 
-console.log('Generating resume.pdf...');
+console.log('Generating resume.pdf...')
 renderToFile(<ResumePDF />, OUTPUT)
-    .then(() => console.log(`Done -> ${OUTPUT}`))
-    .catch((err: Error) => { console.error('Error:', err.message); process.exit(1); });
+  .then(() => console.log(`Done -> ${OUTPUT}`))
+  .catch((err: Error) => {
+    console.error('Error:', err.message)
+    process.exit(1)
+  })
