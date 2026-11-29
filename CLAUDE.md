@@ -4,44 +4,45 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Stack
 
-TanStack Start (file-based routing + SSR) on React 19, built with Vite and served by Nitro. Tailwind v4 (`@tailwindcss/vite`, no config file — theme lives in `src/styles/app.css`'s `:root`/`@layer base`). Icons via `unplugin-icons` (`~icons/collection/name` imports, resolved by Vite — not usable outside the Vite pipeline, e.g. in standalone `tsx` scripts). Package manager is Yarn (`packageManager` field pins it).
+TanStack Start (file-based routing + SSR) on React 19, built with Vite and served by Nitro. Tailwind v4 is imported only for its reset (`@import 'tailwindcss'` in `src/styles/app.css`); page styles are plain CSS in that file. Font is Overpass, self-hosted via `@fontsource/overpass` (imported in `__root.tsx`; the PDF registers the `.woff` files directly). Package manager is Yarn (`packageManager` field pins it).
 
-There is no Astro in this repo anymore — it was migrated to TanStack Start; the old `src-astro/` sources were deleted after the migration merged. Historical Astro-era commit diffs are still useful context (`git log`), but nothing under `src/` maps 1:1 to a `.astro` file today.
+There is no Astro and no terminal UI in this repo anymore: the Astro site became a TanStack Start terminal, which was then replaced by the network-map portfolio (spec: `docs/superpowers/specs/2026-11-29-network-map-portfolio-design.md`). Older commit diffs are history, not a map of `src/`.
 
 ## Commands
 
 - `yarn dev` — Vite dev server.
-- `yarn build` — chains `tsx scripts/generate-pdf.tsx` (regenerates `public/resume.pdf` from `src/data/portfolio.ts` via `@react-pdf/renderer`, no browser needed) then `vite build` (client + SSR + Nitro build, plus prerendering `/` and `/resume`). `public/resume.pdf` is gitignored/generated — always produced fresh at build time, never committed.
+- `yarn build` — chains `tsx scripts/generate-pdf.tsx` (regenerates `public/resume.pdf` from `src/data/portfolio.ts` via `@react-pdf/renderer`, no browser needed) then `vite build` (client + SSR + Nitro build, plus prerendering `/` and `/resume`). `public/resume.pdf` is gitignored/generated — always produced fresh at build time, never committed. The prerender `filter` in `vite.config.ts` skips paths with a file extension: the crawler follows the hero's `/resume.pdf` link and would otherwise re-save the binary PDF as text, corrupting it.
 - `yarn start` — serves the built app from `.output/server/index.mjs` (run `yarn build` first).
-- `yarn test` / `yarn test run` — Vitest. Default environment is `node` (see `vite.config.ts`'s `test.environment`); tests that need a DOM opt in per-file with a `// @vitest-environment jsdom` pragma at the top (see `src/components/outputs/__tests__/async-outputs.test.tsx`). Only files under `src/**/__tests__/**/*.test.{ts,tsx}` are picked up.
-- `npx tsc --noEmit` — typecheck. One pre-existing error is expected: `scripts/generate-pdf.tsx` references a bare `process` (no `@types/node`; `github-server-fn.ts` sidesteps the same gap with a local `declare const process`).
+- `yarn test` / `yarn test run` — Vitest. Default environment is `node` (see `vite.config.ts`'s `test.environment`); tests that need a DOM opt in per-file with a `// @vitest-environment jsdom` pragma at the top (see `src/components/map/__tests__/network-map.test.tsx`). Only files under `src/**/__tests__/**/*.test.{ts,tsx}` are picked up.
+- `npx tsc --noEmit` — typecheck. One pre-existing error is expected: `scripts/generate-pdf.tsx` references a bare `process` (no `@types/node`, which is also why that script resolves files with `new URL(..., import.meta.url)` instead of `createRequire`).
 
 ## Architecture
 
-### Command registry: `src/lib/commands.tsx` + `terminal-reducer.ts` + `Terminal.tsx`
+### Data flow
 
-The terminal is not one big imperative script (as it was under Astro) — it's data-driven:
+`src/data/portfolio.ts` → `src/lib/network-map/*` (pure, tested) → `src/components/map/*` → `src/routes/*`.
 
-- `src/lib/commands.tsx` exports `COMMANDS: CommandDef[]`, the single source of truth for every command's name, description, optional `ls` listing entry, and either an `Output` component (`kind: 'output'`, e.g. `about` → `<About />`) or an `action` (`kind: 'action'`, e.g. `clear`, `matrix`, `open-resume`). `Help.tsx` and `Ls.tsx` both derive their rendered rows from this registry instead of hand-duplicating a list. `executeLine()` is a pure function: raw input in, an `Execution` out — no DOM, fully unit-testable (see `src/lib/__tests__/commands.test.tsx`).
-- `src/lib/terminal-reducer.ts` is a pure `useReducer` reducer wrapping `executeLine`, turning submitted lines into `Block`s appended to `TerminalState.blocks`. `src/lib/useTerminal.ts` layers the side effects the reducer intentionally excludes (`window.open` for `resume`, the matrix/hack overlay's theatrical reveal delay).
-- `src/components/terminal/Terminal.tsx` renders `TitleBar` + one `CommandBlock` per `state.blocks` entry + the live `InputLine`. Each `Output` component (`src/components/outputs/*.tsx`) is registered in `commands.tsx` and looked up by name — adding a command means adding a `COMMANDS` entry, and if it renders something, an `Output` component.
-- Tappable `ls`/`help` entries (`data-command-trigger="<name>"` buttons) run their command via one delegated `onClick` on `#terminal` in `Terminal.tsx`, which calls `submit(cmd)` — no separate context or event bus.
+- `portfolio.ts` is the only place content lives: `profile`, `companies[]` (each a map line with `color`, optional `pitch`/`url`/`branchesFrom`, and `roles[]` with map `start`/`end`, `stopLabel`, card `highlights`, résumé `responsibilities` and `tech`), `education`, `graduation`, `certifications`, `skillGroups`, `projects`. Edit content here, never in components or the PDF script.
+- `src/lib/network-map/`: `lines.ts` turns companies into lines/runs/stops (gaps over 3 months become dotted runs); `scale.ts` is the piecewise time scale (2020–2023 compressed, a fixed px per month after the 2024 knee, so the drawing grows with Today); `layout-horizontal.ts` / `layout-vertical.ts` produce a `MapLayout` (segments, stops, labels, ticks, Today) for desktop and phones; `details.ts` gives a stop's card content; `place.ts` positions the card beside a stop (flips left at the right edge).
+- `src/components/map/`: `MapSvg` draws one `MapLayout` (stops are `role="button"` `<g>`s with a 18px hit circle and the one-time load pulse); `StopCard` is the dialog; `NetworkMap` renders both orientations (CSS shows one), owns the open card, the hint chip and Esc/outside-click/focus-return.
+- `src/components/home/` holds the other page sections; `HomePage.tsx` composes them (kept out of the route file so the router can code-split it).
+- `src/lib/resume.ts` (`resumeExperience`, `resumeYear`) is shared by `src/routes/resume.tsx` and `scripts/generate-pdf.tsx` so the page and the PDF list the same roles in the same order (no video/volunteer roles, newest first).
 
-### Server functions: `src/lib/github-server-fn.ts`
+### The overlap rule
 
-`createServerFn` wrappers (TanStack Start) around the pure fetch logic in `github-fetch.ts`, called normally from client components (`GitHubStats.tsx`, `Projects.tsx`) — the framework swaps the handler body for an RPC call at the client boundary. Reads `GITHUB_TOKEN` from `process.env`, server-side only; treat it as optional (falls back to a reduced public REST fetch, see `hasFullData`). Not named `*.server.ts` — that suffix is reserved by TanStack Start's import-protection plugin for modules that must never be imported by client code, which is the opposite of what a `createServerFn` wrapper needs.
+Text overlapping text, stops or lines on the map is the failure the owner flagged most. `overlap.ts`'s `findOverlaps(layout)` estimates label boxes (Overpass ~0.56em per glyph, 0.62em at weight 800) and must return `[]`; the layout tests run it for both orientations at a current and a future Today. Any change to labels, lanes, the scale or data needs those tests green.
+
+### Today: `__BUILD_MONTH__` and `useToday`
+
+`vite.config.ts` defines `__BUILD_MONTH__` ('YYYY-MM' at build; declared in `src/globals.d.ts`). `useToday()` renders with it first (so prerendered HTML hydrates without a mismatch), then switches to the visitor's real month after mount. Ongoing lines extend to Today.
 
 ### File routes: `src/routes/`
 
-`__root.tsx` (document shell, `<head>` meta/OG/JSON-LD, `CrtOverlay`), `index.tsx` (renders `Terminal`), `resume.tsx` (a separate print-styled HTML résumé, scoped CSS vars under `.resume-page` so it doesn't inherit the terminal's dark theme). `src/routeTree.gen.ts` is generated by the TanStack Router Vite plugin — don't hand-edit it.
-
-### Shared data: `src/data/portfolio.ts`
-
-Résumé content (`profile`, `companies[].roles[]`, `education`, `certifications`, `skillGroups`) consumed by both `Experience.tsx` and `scripts/generate-pdf.tsx`, so the site and the downloadable PDF stay in sync. Edit content here, not in the component or the PDF script.
+`__root.tsx` (document shell, `<head>` meta/OG/JSON-LD, Fontsource imports), `index.tsx` (renders `HomePage`), `resume.tsx` (print-ready HTML résumé with styles scoped under `.resume-page`). `src/routeTree.gen.ts` is generated by the TanStack Router Vite plugin — don't hand-edit it.
 
 ### Styling
 
-`src/styles/app.css`, Tailwind v4 wrapped in `@layer base` (so arbitrary-value utility classes like `text-[#1a1b26]` still win the cascade). Tokyo Night palette via CSS vars (`--primary`, `--muted`, etc.) and matching Tailwind arbitrary hex values — stay consistent with existing hex values rather than introducing new accent colors. `--muted` is `#a9b1d6` (bumped from `#565f89` for WCAG AA contrast); `resume.tsx` scopes its own lighter-weight `--muted` under `.resume-page`, independent of the terminal theme.
+`src/styles/app.css`: tokens on `:root` (`--paper #ffffff`, `--ink #000000`, `--rule #e3e5e7`, `--muted #5b6066`); company line colours come from `companies[].color` and appear only on the map, the "Companies I run" bars, the stop card bar and the résumé bars. Light only. Under 820px the horizontal map is hidden and the vertical one shown, and the stop card becomes a bottom sheet. Element selectors are scoped (`.sheet h1`, not `h1`) so they don't leak into `/resume`. Copy is sentence case: no ALL CAPS labels, no `·` meta strings, no `→` on links, no pill tags.
 
 ## Deployment
 
